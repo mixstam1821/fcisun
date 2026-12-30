@@ -1,4 +1,4 @@
-# fcisun
+<img src="docs/fcisun">
 
 **Solar radiation for the next 3 hours from Meteosat Third Generation images, with uncertainty, power forecasts for PV plants, and verification against real solar data.**
 
