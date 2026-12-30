@@ -1,0 +1,85 @@
+# fcisun live service. [target] and [features] must be the same as in the training.
+# The truth for the live check is the new 10-minute MTG product.
+# Paths may use ${ENV_VARS}. All times are UTC.
+
+[data]
+cube = "/data/live.zarr"        # your fcicube cube (the fcibolt cube works as it is)
+truth = "/data/truth"             # written by: fcisun fetch-truth
+work = "/work"                    # labels, patches, runs, reports
+
+[truth]
+product = "mtg"                  # "msg": LSA SAF MDSSFTD, 15 min, 2004-now
+                                 # "mtg": LSA SAF MTDSSFTD, 10 min, only from 2026-12-16
+observation_minutes = -1         # -1: computed from the scan geometry (fcisun check tells you if it is wrong)
+
+[target]
+leads = [15, 30, 60, 90, 120, 180]   # minutes after the end of the FCI scan
+min_cos_sza = 0.15                   # sun at least 8.6 degrees above the horizon
+
+[features]
+bt = ["wv_63", "ir_87", "ir_105", "ir_123"]
+solar = ["vis_06", "nir_16"]
+lags = [0, 10, 30, 60]           # scans at T, T-10, T-30, T-60 min
+flow_lag = 30                    # cloud motion between T-30 and T
+
+[split]                          # whole days, with a gap between different splits
+buffer_days = 1
+
+[sample]
+patch = 128
+stride_minutes = 20
+per_scene = 4
+clear_keep = 0.15                # keep only some cloud-free patches
+max_patches = 20000
+seed = 0
+
+[model]
+base = 32
+depth = 4
+dropout = 0.1
+
+[train]
+epochs = 30
+batch = 16
+lr = 0.001
+weight_decay = 0.0001
+warmup_epochs = 1
+patience = 6
+augment = true
+workers = 2
+seed = 42
+device = "auto"
+
+[eval]
+stride_minutes = 20
+bootstrap = 1000
+margin_px = 8
+exposed_radius_px = 20           # scores are also given for pixels with a cloud within 20 px at T
+exposed_kc = 0.8
+ramp_drop = 0.3                  # ramp: radiation falls by 30 % of clear sky or more ...
+ramp_lead = 60                   # ... within 60 minutes
+gonogo_gain = 10                 # the go/no-go test needs a 10 % smaller error
+
+[ops]
+interval_seconds = 60
+max_age_minutes = 60
+stale_minutes = 25
+verify_every_minutes = 60
+truth_source = "lsasaf"          # "" switches live verification off
+
+[sites]
+alert_drop = 0.3                 # alert when a plant may lose 30 % of its present power within the hour
+webhook_url = "${ALERT_WEBHOOK_URL}"
+telegram_token = "${TELEGRAM_BOT_TOKEN}"
+telegram_chat_id = "${TELEGRAM_CHAT_ID}"
+
+[[sites.plants]]                 # examples: change them to your own places
+name = "Example plant Kozani"
+lon = 21.79
+lat = 40.30
+capacity_mw = 10.0
+tilt = 25                        # degrees from horizontal
+azimuth = 180                    # 180 = south
+temp_air = 20                    # typical air temperature (C)
+performance_ratio = 0.85
+notify = ["log"]                 # log | webhook | telegram

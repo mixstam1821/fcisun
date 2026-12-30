@@ -1,0 +1,25 @@
+# See docs/OPERATIONS.md. fcicube must be cloned next to fcisun.
+x-common: &common
+  env_file: .env
+  restart: unless-stopped
+  volumes: ["./data:/data", "./work:/work", "./config:/config:ro"]
+
+services:
+  watcher:                     # new FCI scans -> cube
+    <<: *common
+    build: ../../fcicube
+    image: fcicube:latest
+    command: ["watch", "-c", "/config/cube.toml"]
+    stop_grace_period: 2m
+  live:                        # forecast, map files, alerts, verification
+    <<: *common
+    build: ..
+    image: fcisun:latest
+    command: ["live", "-c", "/config/experiment.toml"]
+    depends_on: [watcher]
+  web:                         # the map
+    <<: *common
+    image: fcisun:latest
+    command: ["serve", "-c", "/config/experiment.toml", "--host", "0.0.0.0", "--port", "8080"]
+    ports: ["127.0.0.1:8080:8080"]
+    depends_on: [live]
