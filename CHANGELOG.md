@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.4 (2026-12)
+
+- Click anywhere on the live map: radiation now and for the next 3 hours at that point, with its band.
+- No example plant in the settings any more.
+
+## 0.1.3 (2026-12)
+
+- First results on real data: 8 test days over Greece.
+- No ramp alert for a plant that is already under thick clouds.
+- The empty map shows Greece until the first forecast.
+
 ## 0.1.2 (2026-12)
 
 - One-command live map: `scripts/setup.sh` downloads the published model, `scripts/run_live.sh` does the rest.
@@ -12,7 +23,7 @@
 
 ## 0.1.0 (2026-12)
 
-First version. Tested on synthetic data; no results on real data yet.
+First version. Tested on synthetic data.
 
 - Truth from LSA SAF (MSG since 2004; the new MTG product is prepared but its format is not checked).
 - Clear-sky index, present clouds from the image, cloud motion, LightGBM and U-Net with P10 / P50 / P90.

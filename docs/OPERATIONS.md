@@ -10,7 +10,7 @@ scripts/setup.sh                     # once: installs everything, downloads the 
 PORT=9799 scripts/run_live.sh        # every time
 ```
 
-The first start asks for your EUMETSAT keys and stores them in `~/.eumetsat_keys` (readable only by you). Edit your plants in `live/experiment.toml`.
+The first start asks for your EUMETSAT keys and stores them in `~/.eumetsat_keys` (readable only by you).
 
 **Your own model instead of the published one:**
 
@@ -20,6 +20,9 @@ unzip -o fcisun-model.zip -d /path/to/fcisun/live
 ```
 
 The live cube must have the **same area** as the training cube, because `background.npz` belongs to it. For another area change `--bbox` in `scripts/run_live.sh`.
+
+**Any place:** click on the map. The page shows the radiation now and for the next 3 hours at that point, with its band, and remembers up to 5 places in
+your browser. **PV plants in MW, with alerts:** add them to `live/experiment.toml` (see below).
 
 Every new daytime scan gives a forecast, new map files, the power of each plant, and alerts. There are no forecasts at night.
 
@@ -50,7 +53,8 @@ notify = ["log", "telegram"]
 ```
 
 An alert is sent when the low forecast (P10) for the next hour is at least 30 % (`alert_drop`) below the power that the plant would have if the clouds stayed as
-they are. So the evening gives no alert. A second message comes when the risk is over. Telegram and webhook addresses come from environment variables.
+they are. So the evening gives no alert, and neither does a plant that is already under
+thick clouds (below 40 % of its clear-sky power). A second message comes when the risk is over. Telegram and webhook addresses come from environment variables.
 
 The power is a simple estimate. Compare it with your meter on clear days and change `performance_ratio`. It knows nothing about curtailment, shading or trackers.
 

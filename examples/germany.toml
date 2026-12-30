@@ -77,13 +77,14 @@ webhook_url = "${ALERT_WEBHOOK_URL}"
 telegram_token = "${TELEGRAM_BOT_TOKEN}"
 telegram_chat_id = "${TELEGRAM_CHAT_ID}"
 
-[[sites.plants]]
-name = "Example plant Bavaria"
-lon = 11.5
-lat = 48.9
-capacity_mw = 10.0
-tilt = 30
-azimuth = 180
-temp_air = 12
-performance_ratio = 0.85
-notify = ["log"]
+# Your PV plants (optional): remove the # and change the values. Copy the block for more plants.
+# [[sites.plants]]
+# name = "Example plant Bavaria"
+# lon = 11.5
+# lat = 48.9
+# capacity_mw = 10.0
+# tilt = 30
+# azimuth = 180
+# temp_air = 12
+# performance_ratio = 0.85
+# notify = ["log"]

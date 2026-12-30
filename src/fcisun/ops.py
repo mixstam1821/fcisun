@@ -112,7 +112,8 @@ def alerts(cfg: Config, rows: list[dict], T: datetime, notifier: Notifier) -> li
     events = []
     for r in rows:
         near = [x for x in r["forecast"] if x["lead"] <= 60 and x["clear_mw"] > 0.05 * r["capacity_mw"]]
-        if not near or r["mw_now"] < 0.1 * r["capacity_mw"]:
+        # a plant that is already under thick clouds has little left to lose: no alert
+        if not near or r["mw_now"] < 0.1 * r["capacity_mw"] or r["mw_now"] < 0.4 * r.get("clear_now", 0):
             risk, worst = False, None
         else:
             share = r["mw_now"] / max(r["clear_now"], 1e-6) if "clear_now" in r else 1.0
@@ -158,6 +159,24 @@ class Web:
         self.r, self.c = np.where(self.ok, r, 0).astype(int), np.where(self.ok, c, 0).astype(int)
         south = float(np.degrees(2 * np.arctan(np.exp(ys[-1] - step / 2)) - np.pi / 2))
         self.bounds = [[south, float(w)], [float(n), float(lons[-1] + res / 2)]]
+        # values for a click on the map: 0.05 degrees, as sharp as the truth
+        self.step = 0.05
+        self.w0, self.n0 = float(w), float(n)
+        glo, gla = np.meshgrid(np.arange(w + 0.025, e, 0.05), np.arange(n - 0.025, s, -0.05))
+        gx, gy = sc.geos.lonlat_to_scan(glo, gla)
+        gc, gr = np.round((gx - xs[0]) / (xs[1] - xs[0])), np.round((gy - yy[0]) / (yy[1] - yy[0]))
+        self.gok = np.isfinite(gc) & np.isfinite(gr) & (gc >= 0) & (gr >= 0) & (gc < len(xs)) & (gr < len(yy))
+        self.gr, self.gc = np.where(self.gok, gr, 0).astype(int), np.where(self.gok, gc, 0).astype(int)
+
+    def values(self, layers, name):
+        """Radiation in steps of 5 W/m2, one byte each (255 = none): time, then P10 / mean / P90 / clear sky, rows, columns."""
+        a = np.stack([np.where(self.gok, x[self.gr, self.gc], np.nan) for x in layers])
+        b = np.where(np.isfinite(a), np.clip(np.round(np.nan_to_num(a) / 5), 0, 254), 255).astype("uint8")
+        f = self.dir / "maps" / name
+        tmp = f.with_suffix(".tmp")
+        tmp.write_bytes(b.tobytes())
+        tmp.replace(f)
+        return {"file": f"maps/{name}", "west": self.w0, "north": self.n0, "step": self.step, "rows": b.shape[1], "cols": b.shape[2]}
 
     def picture(self, a, name, vmax=1000.0, cmap="inferno"):
         import matplotlib
@@ -198,11 +217,17 @@ def publish(cfg: Config, cube, run_dir, slot: int, model="auto", notifier=None, 
     frames = [{"lead": 0, "time": T.isoformat(), "png": web.picture(now_map, f"{tag}_000.png")}]
     frames += [{"lead": m, "time": (T + timedelta(minutes=m)).isoformat(), "png": web.picture(f["ghi"]["mean"][k], f"{tag}_{m:03d}.png")}
                for k, m in enumerate(cfg.target.leads)]
+    clear_now = np.where(sc.sun_up(T), sc.clear(T), np.nan)
+    layers = [now_map, now_map, now_map, clear_now]
+    for k, m in enumerate(cfg.target.leads):
+        lo, hi = f["ghi"]["q10"][k], f["ghi"]["q90"][k]
+        layers += [lo, np.clip(f["ghi"]["mean"][k], lo, hi), hi, np.where(np.isfinite(lo), sc.clear(T + timedelta(minutes=m)), np.nan)]
+    grid = web.values(layers, f"{tag}.bin")
     latency = round((issued - T).total_seconds() / 60, 1)
     _write(web.dir / "latest.json", json.dumps({"issued_from": T.isoformat(), "issued": issued.isoformat(timespec="seconds"), "model": model, "bounds": web.bounds,
-                                                "frames": frames, "plants": rows, "stale_minutes": cfg.ops.stale_minutes, "latency_min": latency}, indent=1))
-    keep = {Path(x["png"]).name for x in frames}
-    for old in (web.dir / "maps").glob("*.png"):
+                                                "frames": frames, "grid": grid, "plants": rows, "stale_minutes": cfg.ops.stale_minutes, "latency_min": latency}, indent=1))
+    keep = {Path(x["png"]).name for x in frames} | {Path(grid["file"]).name}
+    for old in (web.dir / "maps").iterdir():
         if old.name not in keep and time.time() - old.stat().st_mtime > 900:
             old.unlink(missing_ok=True)
     lp = cfg.work / "ops_log.csv"

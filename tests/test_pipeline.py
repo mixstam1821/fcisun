@@ -220,6 +220,14 @@ def test_predict_publish_verify(world):
     assert 0 <= fc["mw"][0] <= fc["mw"][1] <= fc["mw"][2] <= 10
     j = json.loads((cfg.web_path / "latest.json").read_text())
     assert len(j["frames"]) == 4 and all((cfg.web_path / f["png"]).exists() for f in j["frames"])
+    # the values behind a click on the map are the same as those of the plant
+    g, pl = j["grid"], p["plants"][0]
+    v = np.fromfile(cfg.web_path / g["file"], "uint8").reshape(len(j["frames"]), 4, g["rows"], g["cols"]).astype(float) * 5
+    r, c = int((g["north"] - pl["lat"]) / g["step"]), int((pl["lon"] - g["west"]) / g["step"])
+    near = v[2, :3, r - 1:r + 2, c - 1:c + 2]
+    want = pl["forecast"][1]["ghi"]
+    assert all(near[k].min() - 5 <= want[k] <= near[k].max() + 5 for k in range(3))
+    assert (v[:, 0] <= v[:, 1]).all() and (v[:, 1] <= v[:, 2]).all()
     v = verify(cfg, cube, run, progress=None)
     assert v["verified"] == 2 and set(v["models"]) == {"forecast", "persistence", "cmv"}
 
@@ -241,6 +249,7 @@ def test_alert_once_and_not_in_the_evening(world, tmp_path):
     assert alerts(cfg, [row(8, 8, 3, 8)], T, n) == []                         # still at risk: no second message
     assert [e["state"] for e in alerts(cfg, [row(8, 8, 7.8, 8)], T, n)] == ["ok"]
     assert alerts(cfg, [row(4, 4, 2.0, 2.1)], T, n) == []                     # the sun goes down: not a ramp
+    assert alerts(cfg, [row(1.3, 7.7, 0.2, 7.5)], T, n) == []                   # already under a storm: nothing left to lose
     assert len((tmp_path / "alerts.log").read_text().splitlines()) == 2
 
 
