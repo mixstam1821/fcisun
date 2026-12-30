@@ -17,7 +17,7 @@ FCI scans T-60 ... T (fcicube)
    LSA SAF solar flux (the truth) ─▶ verify: RMSE, bias, ramps vs persistence and cloud motion
 ```
 
-![live map](docs/img/viewer.png)
+![live map](docs/img/fcisun1.png)
 
 *A real U-Net forecast on the live map: issued 2026-06-12 11:10 UTC, 3 hours ahead, with a storm over northern and central Greece. An example, not a score: this day is in the training period.*
 
