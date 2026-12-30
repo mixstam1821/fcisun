@@ -15,3 +15,4 @@ demo/
 days.txt
 *.zip
 survey.csv
+.run.lock

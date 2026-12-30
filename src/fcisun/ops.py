@@ -9,6 +9,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
+import os
 import signal
 import time
 import urllib.parse
@@ -229,6 +230,14 @@ def live(cfg: Config, run_dir, once=False, model="auto", progress=print, max_loo
         except ValueError:                  # not in the main thread (tests)
             pass
     last_verify, loops, status = 0.0, 0, {}
+    from .web_assets import INDEX_HTML
+
+    cfg.web_path.mkdir(parents=True, exist_ok=True)
+    (cfg.web_path / "index.html").write_text(INDEX_HTML)            # the page opens at once, also at night
+    dark = None                                                    # the newest scan without enough sun: not tried again
+    scoring = cfg.ops.truth_source == "lsasaf" and bool(os.environ.get("LSASAF_USER") and os.environ.get("LSASAF_PASSWORD"))
+    if progress and cfg.ops.truth_source == "lsasaf" and not scoring:
+        progress("  live scoring is off (optional): set LSASAF_USER and LSASAF_PASSWORD to switch it on")
     while not stop["flag"]:
         loops += 1
         tick, errors, info = time.time(), [], "waiting for a new scan"
@@ -243,12 +252,18 @@ def live(cfg: Config, run_dir, once=False, model="auto", progress=print, max_loo
                 done = sp.exists() and slot in Store(sp).slots()
                 if cfg.ops.max_age_minutes and age > cfg.ops.max_age_minutes:
                     info = f"newest scan is {age:.0f} min old: no forecast"
+                elif slot == dark:
+                    info = "night: no forecast"
                 elif not done:
                     r = publish(cfg, cube, run_dir, slot, model, progress=progress)
                     info = r["status"]
+                    if info == "sun too low":
+                        dark = slot
+                        if progress:
+                            progress(f"  {T:%Y-%m-%d %H:%M} UTC: sun too low, no forecast")
             if time.time() - last_verify >= cfg.ops.verify_every_minutes * 60 or once:
                 last_verify = time.time()
-                if cfg.ops.truth_source == "lsasaf" and (cfg.work / "predictions.zarr").exists():
+                if scoring and (cfg.work / "predictions.zarr").exists():
                     today = now_utc().date()
                     b = cube.config.bbox
                     fetch(TruthStore(cfg.data.truth, cfg.truth.product), [today - timedelta(days=1), today], b, progress=None)

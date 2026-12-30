@@ -6,19 +6,33 @@ The service needs `work/runs/main/` (`best.pt`, `kc_now.txt`, `lightgbm.txt`, `c
 ## On your computer
 
 ```bash
-mkdir -p live && cp examples/live.toml live/experiment.toml      # edit [[sites.plants]]
-unzip fcisun-model.zip -d live
-export EUMETSAT_CONSUMER_KEY=... EUMETSAT_CONSUMER_SECRET=... LSASAF_USER=... LSASAF_PASSWORD=...
-PORT=9800 scripts/run_live.sh
+scripts/setup.sh                     # once: installs everything, downloads the published model into live/
+PORT=9799 scripts/run_live.sh        # every time
 ```
 
-The live cube must have the **same area** as the training cube, because `background.npz` belongs to it. If you trained on another area, change `--bbox` in
-`scripts/run_live.sh`.
+The first start asks for your EUMETSAT keys and stores them in `~/.eumetsat_keys` (readable only by you). Edit your plants in `live/experiment.toml`.
 
-Every new scan gives a forecast, new map files, the power of each plant, and alerts. Every hour the older forecasts are scored (`work/verification.json`).
+**Your own model instead of the published one:**
 
-**Verification:** `examples/live.toml` uses the new MTG truth (10 min). Run `fcisun inspect-truth` on one file first. If fcisun cannot read it, set
-`product = "msg"`. A problem with the truth never stops the forecasts: it is shown and written to `work/live_status.json`.
+```bash
+fcisun pack model -c experiment.toml          # in your training folder
+unzip -o fcisun-model.zip -d /path/to/fcisun/live
+```
+
+The live cube must have the **same area** as the training cube, because `background.npz` belongs to it. For another area change `--bbox` in `scripts/run_live.sh`.
+
+Every new daytime scan gives a forecast, new map files, the power of each plant, and alerts. There are no forecasts at night.
+
+**Live scores (optional):** set `LSASAF_USER` and `LSASAF_PASSWORD` before you start. Every hour the older forecasts are compared with the LSA SAF
+solar flux (`work/verification.json`). The first time this downloads the files of two days, up to about 500 MB. A problem with the truth never stops the forecasts: it is
+shown and written to `work/live_status.json`.
+
+## Publish a model
+
+1. `fcisun pack model -c experiment.toml` makes `fcisun-model.zip`.
+2. GitHub: **Releases > Draft a new release**, tag `model-v1`, attach `fcisun-model.zip`, **Publish**.
+
+`scripts/setup.sh` downloads exactly this file.
 
 ## Plants and alerts
 
@@ -47,7 +61,9 @@ git clone https://github.com/mixstam1821/fcicube
 git clone https://github.com/mixstam1821/fcisun
 cd fcisun/deploy
 cp .env.example .env                       # keys
-mkdir -p data work && unzip /path/to/fcisun-model.zip && ls work/runs/main
+mkdir -p data work
+curl -LO https://github.com/mixstam1821/fcisun/releases/download/model-v1/fcisun-model.zip
+unzip fcisun-model.zip
 docker compose up -d --build
 docker compose logs -f live
 ```
@@ -66,4 +82,4 @@ The containers run as user 1000, which must be able to write to `data` and `work
 | `work/verification.json` | scores of the live forecasts |
 | `work/live_status.json` | last check and errors |
 
-The cube grows all the time. Delete `data/live.zarr` from time to time; the script makes a new one.
+The cube grows all the time. Delete `live/data/live.zarr` from time to time; the script makes a new one.

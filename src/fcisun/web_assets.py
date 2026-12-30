@@ -62,7 +62,7 @@ async function load(){try{const n=await(await fetch('latest.json?'+Date.now())).
       if(!fitted){map.fitBounds(d.bounds);fitted=true}side();show(Math.min(+$('t').value,d.frames.length-1));}
     const age=(Date.now()-Date.parse(d.issued_from))/6e4;$('stale').style.display=age>d.stale_minutes?'block':'none';
     $('stale').textContent=`Old forecast: the last scan is ${age<120?Math.round(age)+' min':Math.round(age/60)+' h'} old. At night there are no new forecasts.`;
-  }catch(e){$('when').textContent='No forecast yet. Is fcisun live running?'}}
+  }catch(e){$('when').textContent='No forecast yet. Forecasts need daylight, and the first one takes a few minutes.'}}
 $('t').oninput=e=>show(+e.target.value);
 $('play').onclick=()=>{if(timer){clearInterval(timer);timer=null;$('play').textContent='Play';return}
   $('play').textContent='Pause';timer=setInterval(()=>d&&show((+$('t').value+1)%d.frames.length),900)};

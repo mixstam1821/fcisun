@@ -249,6 +249,23 @@ def test_live_once_and_errors_do_not_stop_it(world, tmp_path):
 
     st = live(world["cfg"], world["run"], once=True, progress=None)
     assert st["errors"] == []
+    # evening: the page exists, there is no forecast, and the same dark scan is computed only once
+    import fcisun.ops as ops
+
+    night = world["cfg"].copy()
+    night.data.work, night.target.min_cos_sza = str(tmp_path / "n"), 0.99
+    import shutil
+
+    (tmp_path / "n").mkdir()
+    shutil.copy(world["cfg"].work / "background.npz", tmp_path / "n" / "background.npz")
+    calls, real = [], ops.publish
+    ops.publish = lambda *a, **k: calls.append(1) or real(*a, **k)
+    night.ops.interval_seconds = 0
+    try:
+        st = live(night, world["run"], progress=None, max_loops=3)
+    finally:
+        ops.publish = real
+    assert st["info"].startswith("night") and len(calls) == 1 and (night.web_path / "index.html").exists() and not (night.web_path / "latest.json").exists()
     cfg = world["cfg"].copy()
     cfg.data.cube = str(tmp_path / "missing.zarr")
     cfg.data.work = str(tmp_path / "w")

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 (2026-12)
+
+- One-command live map: `scripts/setup.sh` downloads the published model, `scripts/run_live.sh` does the rest.
+- The map page opens at once, also at night; dark scans are not computed again and again.
+- New README.
+
 ## 0.1.1 (2026-12)
 
 - Fix: radiation of exactly 0 under very thick clouds was read as "no data". The darkest clouds were missing in training and scores.
